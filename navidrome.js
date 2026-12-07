@@ -29,7 +29,7 @@ const ND_LOCAL = {
   },
   async cue() { return true; },   // (the server's links don't run out: nothing to get ready)
 };
-const ndRoute = (fn, args) => (fn in ND_LOCAL ? Promise.resolve().then(() => ND_LOCAL[fn](...args)) : ndApi(fn, args));
+const ndRoute = (fn, args) => (fn in ND_LOCAL ? Promise.resolve().then(() => ND_LOCAL[fn](...args)) : window.desktop.ndapi(fn, args));
 
 // a song counts as played (the server's play count, Recently played) after half of it or 4 minutes,
 // as Last.fm counts it
@@ -39,6 +39,20 @@ function ndPlayedEnough() {
   if (a.currentTime < Math.min(240, a.duration / 2)) return;
   ND.scrobbled = SCP.id;
   ndApi('scrobble', SCP.id, true).catch(() => {});
+}
+
+// lyrics: the server's own (in the file, or an .lrc next to it) when they're timed; otherwise the
+// usual ways (LRCLIB...), and the server's untimed ones only when those find nothing
+async function ndLyrics(t) {
+  if (!YT.on || YT.svc !== 'nd' || svcOfRow(t) !== 'nd') return null;
+  return ytCached('lyrnd:' + t.id, YT_KEEP.lookup, () => ndApi('lyrics', t.id));
+}
+async function withNdLyrics(t, others) {
+  const own = await ndLyrics(t).catch(() => null);
+  if (own?.syncedLyrics) return own;
+  let j = null;
+  try { j = await others(); } catch (e) { if (!own) throw e; }
+  return j || own;
 }
 
 // the server's own web page for an album, artist or playlist (Copy link, Open in browser)

@@ -15,6 +15,9 @@
    else from YouTube Music. When the artist allows downloads, SoundCloud's original file (WAV,
    FLAC, MP3...) is taken and kept as it is (Settings in the Download window: Original files).
 
+   Navidrome songs are your own files: they're copied from your server as they are (FLAC stays
+   FLAC, with the tags and cover already in it); yt-dlp and ffmpeg aren't needed for them.
+
    Only YouTube video ids (11 letters, digits, - and _) and soundcloud.com song pages reach yt-dlp,
    and every program gets its arguments as a list (no shell), so nothing in a song's name can run
    as a command. */
@@ -181,8 +184,40 @@ module.exports = function setupDownloads({ ipcMain, app, shell, getWin, scLogin 
     fs.writeFileSync(f, '# Netscape HTTP Cookie File\n.soundcloud.com\tTRUE\t/\tTRUE\t' + (Math.floor(Date.now() / 1000) + 86400) + '\toauth_token\t' + tok + '\n', { mode: 0o600 });
     return (job.scCookies = f);
   }
+  // a Navidrome song: the original file, straight from your server
+  async function ndSong(job, it, i, say) {
+    const f = await require('./navidrome-main.js').fileFor(it.nd);
+    const ext = /^[a-z0-9]{2,5}$/.test(f.suffix) ? f.suffix : 'audio';
+    const file = safeName(`${it.artist || 'Unknown artist'} - ${it.title || 'Untitled'}`) + '.' + ext;
+    const final = path.join(job.dir, file);
+    if (fs.existsSync(final)) { job.files[i] = { file, it }; return say({ state: 'exists' }); }
+    say({ state: 'downloading', pct: 0 });
+    const r = await fetch(f.url, { signal: AbortSignal.timeout(30 * 60000) }).catch(() => { throw new Error('could not reach your server'); });
+    if (!r.ok || !r.body) throw new Error(`your server answered ${r.status}`);
+    const total = Number(r.headers.get('content-length')) || f.size || 0;
+    fs.mkdirSync(job.dir, { recursive: true });
+    const part = final + '.part', out = fs.createWriteStream(part);
+    let got = 0, lastPct = -1;
+    try {
+      for await (const chunk of r.body) {
+        if (job.cancelled) throw new Error('cancelled');
+        if (!out.write(chunk)) await new Promise(ok => out.once('drain', ok));
+        got += chunk.length;
+        const pct = total ? Math.min(99, Math.floor(got * 100 / total)) : 0;
+        if (pct !== lastPct) { lastPct = pct; say({ state: 'downloading', pct }); }
+      }
+      await new Promise((ok, no) => out.end(e => (e ? no(e) : ok())));
+      fs.renameSync(part, final);
+    } catch (e) { out.destroy(); fs.rmSync(part, { force: true }); throw e; }
+    job.files[i] = { file, it };
+    say({ state: 'done', file });
+  }
   async function oneSong(job, it, i) {
     const say = m => send({ type: 'song', job: job.id, i, ...m });
+    if (it.nd) {
+      try { return await ndSong(job, it, i, say); }
+      catch (e) { return say({ state: job.cancelled ? 'cancelled' : 'error', error: String(e?.message || e) }); }
+    }
     const ext = job.format === 'mp3' ? 'mp3' : 'm4a';
     const base = safeName(`${it.artist || 'Unknown artist'} - ${it.title || it.id || 'Untitled'}`);
     const page = it.sc || 'https://www.youtube.com/watch?v=' + it.id;
@@ -291,13 +326,16 @@ module.exports = function setupDownloads({ ipcMain, app, shell, getWin, scLogin 
   }
   let jobN = 0;
   async function start(d) {
-    const ff = await findFfmpeg();
-    if (!fs.existsSync(bin('yt-dlp')) || !ff) throw new Error('yt-dlp and ffmpeg are not ready yet');
     const s = v => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300);
+    const ND_ID = /^[\w-]{1,64}$/;
+    // (only Navidrome songs: no yt-dlp or ffmpeg needed)
+    const onlyNd = (Array.isArray(d?.items) ? d.items : []).every(x => ND_ID.test(String(x?.nd || '')));
+    const ff = onlyNd ? null : await findFfmpeg();
+    if (!onlyNd && (!fs.existsSync(bin('yt-dlp')) || !ff)) throw new Error('yt-dlp and ffmpeg are not ready yet');
     // a YouTube video id, or a SoundCloud song's page
     const SC_PAGE = /^https:\/\/soundcloud\.com\/[\w%.~-]+\/[\w%.~-]+(\/s-[\w-]+)?$/;
-    const items = (Array.isArray(d?.items) ? d.items : []).filter(x => /^[\w-]{11}$/.test(String(x?.id || '')) || SC_PAGE.test(String(x?.sc || ''))).slice(0, 5000).map(x => ({
-      id: /^[\w-]{11}$/.test(String(x.id || '')) ? String(x.id) : '', sc: SC_PAGE.test(String(x.sc || '')) ? String(x.sc) : '', title: s(x.title), artist: s(x.artist), albumArtist: s(x.albumArtist), album: s(x.album), n: Math.max(0, Math.floor(+x.n || 0)),
+    const items = (Array.isArray(d?.items) ? d.items : []).filter(x => /^[\w-]{11}$/.test(String(x?.id || '')) || SC_PAGE.test(String(x?.sc || '')) || ND_ID.test(String(x?.nd || ''))).slice(0, 5000).map(x => ({
+      id: /^[\w-]{11}$/.test(String(x.id || '')) ? String(x.id) : '', sc: SC_PAGE.test(String(x.sc || '')) ? String(x.sc) : '', nd: ND_ID.test(String(x.nd || '')) ? String(x.nd) : '', title: s(x.title), artist: s(x.artist), albumArtist: s(x.albumArtist), album: s(x.album), n: Math.max(0, Math.floor(+x.n || 0)),
       dur: Math.max(0, +x.dur || 0), cover: /^https:\/\//i.test(String(x.cover || '')) ? String(x.cover).slice(0, 2000) : '',
       genre: s(x.genre).slice(0, 80), year: /^\d{4}$/.test(String(x.year || '')) ? String(x.year) : '', orig: !!x.orig,
     }));

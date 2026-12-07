@@ -307,7 +307,7 @@ async function downloadSongs(tracks, name = '') {
   let st;
   try { st = await window.desktop.dl('status'); } catch (e) { return showMsg('DOWNLOADS: ' + e.message.toUpperCase(), 2500); }
   const items = tracks.map((t, i) => ({ t, i, title: (t.name || '').replace(/ \(Go\+\)$/, ''), artist: idlArtist(t), album: idlAlbum(t), dur: t.dur || t.duration_ms || 0,
-    id: t.idlId || (svcOfRow(t) === 'yt' ? t.id : ''), sc: t.idlId ? '' : idlScPage(t), genre: t.scGenre || '', year: t.scYear || '', on: true, state: '', pct: 0, err: '', note: '' }));
+    id: t.idlId || (svcOfRow(t) === 'yt' ? t.id : ''), sc: t.idlId ? '' : idlScPage(t), nd: svcOfRow(t) === 'nd' ? t.id : '', genre: t.scGenre || '', year: t.scYear || '', on: true, state: '', pct: 0, err: '', note: '' }));
   const anySc = items.some(it => it.sc);
   const w = idlWindow('idl-dl', 'Download songs',
     `<div class="idl-where"><span>${esc(songs(items.length))}${name ? ` from <b>${esc(name)}</b>` : ''} to</span><span class="idl-folder"></span>` +
@@ -401,9 +401,10 @@ async function downloadSongs(tracks, name = '') {
     const err = e => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
     try {
       // 1. yt-dlp and ffmpeg (first time only)
-      if (st.need.ytdlp || st.need.ffmpeg) { say('Getting the download tools (once)...'); st = await window.desktop.dl('install'); showSet(); say(''); }
+      // (Navidrome songs are copied from your server as they are: no tools needed for them)
+      if ((st.need.ytdlp || st.need.ffmpeg) && items.some(it => it.on && !it.nd)) { say('Getting the download tools (once)...'); st = await window.desktop.dl('install'); showSet(); say(''); }
       // 2. songs not from YouTube Music: looked up there first
-      for (const it of items) if (it.on && !it.id && !it.sc && it.state !== 'nf') it.state = 'find';
+      for (const it of items) if (it.on && !it.id && !it.sc && !it.nd && it.state !== 'nf') it.state = 'find';
       render();
       let next = 0;
       const look = async () => {
@@ -416,19 +417,20 @@ async function downloadSongs(tracks, name = '') {
       };
       await Promise.all([look(), look()]);
       if (!running) { for (const it of items) if (it.state === 'find') it.state = ''; render(); return say('Stopped.'); }
-      go = items.filter(it => it.on && (it.id || it.sc) && it.state !== 'nf');
+      go = items.filter(it => it.on && (it.id || it.sc || it.nd) && it.state !== 'nf');
+      const goCov = go.filter(it => !it.nd);   // (Navidrome files have their cover in them)
       if (!go.length) throw new Error('none of the songs were found on YouTube Music');
       // 3. the covers (Download's Cover choice)
       const mode = LS.get('dlCover', 'spotify');
       let noSpotify = false, notFound = 0;
       // (SoundCloud songs have no YouTube video: their SoundCloud artwork)
-      if (mode === 'youtube') for (const it of go) it.cover = it.sc ? idlScArt(it.t) : `https://i.ytimg.com/vi/${it.id}/maxresdefault.jpg`;
+      if (mode === 'youtube') for (const it of goCov) it.cover = it.sc ? idlScArt(it.t) : `https://i.ytimg.com/vi/${it.id}/maxresdefault.jpg`;
       else {
-        go.forEach(it => { it.state = 'cover'; }); render();
+        goCov.forEach(it => { it.state = 'cover'; }); render();
         let k = 0;
         const cov = async () => {
-          while (running && k < go.length) {
-            const it = go[k++];
+          while (running && k < goCov.length) {
+            const it = goCov[k++];
             const v = noSpotify ? null : await idlSpotifyCover(it.t, it.title, it.artist, it.dur);
             if (v === null) noSpotify = true; else if (!v) notFound++;
             it.cover = v || (it.sc ? idlScArt(it.t) : idlCover(it.t));   // (not found: the service's own picture)
@@ -436,13 +438,13 @@ async function downloadSongs(tracks, name = '') {
           }
         };
         await Promise.all([cov(), cov()]);
-        if (!running) { go.forEach(it => { it.state = ''; }); render(); return say('Stopped.'); }
+        if (!running) { goCov.forEach(it => { it.state = ''; }); render(); return say('Stopped.'); }
       }
       // 4. the download itself (downloads.js); "already there" songs are skipped quickly
       go.forEach(it => { it.state = 'queued'; it.err = ''; it.pct = 0; }); render();
       if (noSpotify) say("Spotify covers need Soranix's Spotify web session (Spotify sign-in): YouTube Music's pictures are used.");
       else if (notFound) say(`${notFound} not found on Spotify: YouTube Music's picture is used for ${notFound === 1 ? 'it' : 'those'}.`);
-      const r = await window.desktop.dl('start', { name, items: go.map(it => ({ id: it.id, sc: it.sc, title: it.title, artist: it.artist, album: it.album, dur: it.dur, n: it.i + 1,
+      const r = await window.desktop.dl('start', { name, items: go.map(it => ({ id: it.id, sc: it.sc, nd: it.nd, title: it.title, artist: it.artist, album: it.album, dur: it.dur, n: it.i + 1,
         cover: it.cover || idlCover(it.t), genre: it.genre, year: it.year, orig: !!it.t.scOriginal })) });
       job = r.job;
       for (const m of early.splice(0)) onDl(m);

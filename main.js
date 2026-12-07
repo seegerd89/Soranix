@@ -182,7 +182,9 @@ if (IS_LINUX) app.commandLine.appendSwitch('enable-features', 'PulseaudioLoopbac
 
 // Linux: the see-through, click-through layer needs X11 window shapes. Under Wayland,
 // start again through XWayland (the .deb launcher already passes this switch).
-if (IS_LINUX && !app.commandLine.hasSwitch('ozone-platform') && process.env.XDG_SESSION_TYPE === 'wayland') {
+// (the command line itself is checked: newer Electron sets ozone-platform=wayland on its own, so
+// app.commandLine.hasSwitch('ozone-platform') is always true and the restart never happened)
+if (IS_LINUX && !process.argv.some(a => /^--ozone-platform(=|$)/.test(a)) && process.env.XDG_SESSION_TYPE === 'wayland') {
   app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: process.argv.slice(1).concat('--ozone-platform=x11') });
   app.exit(0);
 }

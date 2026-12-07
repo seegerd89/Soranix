@@ -187,7 +187,15 @@ if (IS_LINUX) app.commandLine.appendSwitch('enable-features', 'PulseaudioLoopbac
 // (the command line itself is checked: newer Electron sets ozone-platform=wayland on its own, so
 // app.commandLine.hasSwitch('ozone-platform') is always true and the restart never happened)
 if (IS_LINUX && !process.argv.some(a => /^--ozone-platform(=|$)/.test(a)) && process.env.XDG_SESSION_TYPE === 'wayland') {
-  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: process.argv.slice(1).concat('--ozone-platform=x11') });
+  // (not with app.relaunch: its helper, which waits for this copy to end, runs from the AppImage's
+  // mount, which goes away with this copy, so the new one never started. A small shell waits
+  // instead, up to 10 s. Electron has set CHROME_DESKTOP and EGL_PLATFORM=wayland for this copy by
+  // now: passed on, CHROME_DESKTOP makes the new copy's helper processes fail to start ("Did not
+  // receive ping from zygote child", "GPU process isn't usable") and EGL_PLATFORM is wrong for X11.)
+  const env = { ...process.env }; delete env.CHROME_DESKTOP; delete env.EGL_PLATFORM;
+  const wait = 'i=0; while kill -0 "$0" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec "$@"';
+  spawn('/bin/sh', ['-c', wait, String(process.pid), process.env.APPIMAGE || process.execPath, ...process.argv.slice(1), '--ozone-platform=x11'],
+    { detached: true, stdio: 'ignore', env }).unref();
   app.exit(0);
 }
 

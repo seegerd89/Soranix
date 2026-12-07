@@ -730,7 +730,7 @@ function mixMenu(tracks) {
 }
 function mixOpen(id, push = true) {
   const l = mixById(id); if (!l) return;
-  const n = { sp: 0, yt: 0, sc: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
+  const n = { sp: 0, yt: 0, sc: 0, nd: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
   setView({ node: 'mix:' + id, mixId: id, kind: 'track', title: l.name, rows: l.songs.map(s => ({ ...s, mix: true })),
     sub: `${songs(l.songs.length)}: ${n.sp} on Spotify (green), ${n.yt} on YouTube Music (red), ${n.sc} on SoundCloud (orange)`,
     empty: 'Empty. Right-click any song > Add to mixed playlist.',
@@ -815,9 +815,9 @@ function toggleMyLists(on = !isShown('mx')) {
 function renderMyLists() {
   const box = $('#mx-lists'); if (!box) return;
   box.innerHTML = MIX.lists.length ? MIX.lists.map(l => {
-    const n = { sp: 0, yt: 0, sc: 0, lf: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
+    const n = { sp: 0, yt: 0, sc: 0, lf: 0, nd: 0 }; l.songs.forEach(s => n[svcOfRow(s)]++);
     return `<div class="mx-list${l.id === MXV.sel ? ' sel' : ''}" data-id="${esc(l.id)}" title="${esc(l.name)}">` +
-      `<span class="n">${esc(l.name)}</span><span class="c"><b class="svc-sp" title="Spotify songs">${n.sp}</b> <b class="svc-yt" title="YouTube Music songs">${n.yt}</b> <b class="svc-sc" title="SoundCloud songs">${n.sc}</b> <b class="svc-lf" title="Local songs">${n.lf}</b></span></div>`;
+      `<span class="n">${esc(l.name)}</span><span class="c"><b class="svc-sp" title="Spotify songs">${n.sp}</b> <b class="svc-yt" title="YouTube Music songs">${n.yt}</b> <b class="svc-sc" title="SoundCloud songs">${n.sc}</b> <b class="svc-lf" title="Local songs">${n.lf}</b>${n.nd ? ` <b class="svc-nd" title="Navidrome songs">${n.nd}</b>` : ''}</span></div>`;
   }).join('') : '<div class="mx-empty">No lists yet.<br>Press New, or Save playlist window.</div>';
   const l = mixById(MXV.sel);
   $('#mx-head').textContent = l ? `${l.name}  \u00B7  ${songs(l.songs.length)}` : '';
@@ -898,7 +898,7 @@ function setupMyLists() {
     const id = n.dataset.id;
     if (id.startsWith('pl:')) { const p = plById(id.slice(3)); return p && S.me && (p.ownerId === S.me.id || p.collab) ? { n, p, svc: 'sp' } : null; }
     const p = YT.on && YT.signedIn && YT.playlists.find(x => 'ytpl:' + x.id === id);
-    return p && (YT.svc !== 'sc' || p.own) ? { n, p, svc: W().row } : null;
+    return p && (!W().edit || p.own) ? { n, p, svc: W().row } : null;
   };
   const tree = $('#tree');
   const treeOff = () => $$('#tree .drop-on').forEach(x => x.classList.toggle('drop-on', false));
@@ -6139,7 +6139,7 @@ async function showSongInfo() {
   // YouTube Music / SoundCloud: what the player knows (no requests), with the song's own link
   if (svcOfRow(t) !== 'sp') {
     const row = S.now.find(x => x.id === t.id) || QU.items.find(x => x.id === t.id) || t;
-    const svc = svcOfRow(t) === 'yt' ? 'YouTube Music' : 'SoundCloud';
+    const svc = SVC_NAME[ROW_SVC[svcOfRow(t)]];
     const link = await songLinkOf({ ...row, uri: t.uri, id: t.id }).catch(() => '');
     const cover = (t.album?.images || []).reduce((m, i) => (!m || (i.width || 0) > (m.width || 0) ? i : m), null)?.url || row.imgLarge || row.img || '';
     const album = (typeof row.album === 'string' ? row.album : row.album?.name) || t.album?.name || '';

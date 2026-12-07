@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('desktop', {
   onYtm: cb => ipcRenderer.on('ytm-event', (_e, m) => cb(m)),
   sc: (fn, args) => ipcRenderer.invoke('sc', fn, args || []),
   scapi: (fn, args) => ipcRenderer.invoke('scapi', fn, args || []),
+  // Navidrome / Subsonic server (navidrome-main.js)
+  ndapi: (fn, args) => ipcRenderer.invoke('ndapi', fn, args || []),
   // Discord: the "Listening to ..." activity (app id of the service, and what to show; none = off)
   discord: (appId, activity) => ipcRenderer.invoke('discord', appId || '', activity || null),
   // Last.fm scrobbling: sign-in (start / finish), now playing and scrobbles, signed in main

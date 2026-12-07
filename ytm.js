@@ -799,7 +799,7 @@ async function ytHome() {
     const cur = () => st[+view.tabKey];
     // sections with a "More" page use it; the others (Listen again: your history; the rest: fresh
     // picks from YouTube Music) add what's new, until there's nothing new
-    view.canMore = () => { const c = cur(); return YT.svc === 'ytm' && !!c && !c.busy && !c.done && (c.more ? (c.opened ? !!c.next : true) : true); };
+    view.canMore = () => { const c = cur(); return (YT.svc === 'ytm' || YT.svc === 'nd') && !!c && !c.busy && !c.done && (c.more ? (c.opened ? !!c.next : true) : true); };
     view.onMore = async () => {
       const c = cur(); if (!c || c.busy || !view.canMore()) return;
       c.busy = true; renderView(); libStatus('Loading more...');

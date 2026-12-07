@@ -2436,16 +2436,17 @@ async function lyricsForCurrent() {
   }
   LYR.picked = !!j?.picked;
   if (j === undefined || j === null && !LYR.cache.has(key)) {
-    try { j = lyrSmartOn() ? await smartLyrics(t, info) : YT.on ? await ytLyrics(t, info) : await fetchLyrics(info); LYR.cache.set(key, j); }
+    try { j = await withNdLyrics(t, () => (lyrSmartOn() ? smartLyrics(t, info) : YT.on ? ytLyrics(t, info) : fetchLyrics(info))); LYR.cache.set(key, j); }
     catch (e) { if (LYR.key === key) box.innerHTML = `<div class="lyr-msg">Could not reach the lyrics service.<br>${esc(e.message)}</div>`; LYR.key = null; return; }
   }
   if (LYR.key !== key) return;
   lyrUseOffset(key, j, info);
   // where these lyrics came from (YouTube Music mode tries lyrics timed to the exact song first)
   const smart = j?.smart ? ' (smart)' : '';
-  $('.lyr-src').textContent = j?.limusic ? 'lyrics: synced to this song' + smart : j?.picked ? 'lyrics: lrclib.net (your pick)' : j?.source === 'netease' ? 'lyrics: netease' + smart : j ? 'lyrics: lrclib.net' + smart : 'lyrics: none found';
+  $('.lyr-src').textContent = j?.limusic ? 'lyrics: synced to this song' + smart : j?.picked ? 'lyrics: lrclib.net (your pick)' : j?.source === 'netease' ? 'lyrics: netease' + smart : j?.source === 'navidrome' ? 'lyrics: your server' : j ? 'lyrics: lrclib.net' + smart : 'lyrics: none found';
   $('.lyr-src').title = j?.limusic ? 'Lyrics timed to this exact song on YouTube Music'
     : j?.picked ? 'From LRCLIB (lrclib.net), picked by you with Search'
+    : j?.source === 'navidrome' ? 'From your Navidrome server (lyrics in the song file or an .lrc file next to it)'
     : j?.smart ? `From ${j.smart.src || 'LRCLIB'}: "${j.trackName}" by ${j.artistName}, the best of ${j.smart.n} results (LRCLIB + NetEase) for ${j.smart.as}` : j ? 'From LRCLIB (lrclib.net)' : 'No lyrics were found for this song';
   if (!j) { box.innerHTML = '<div class="lyr-msg">No lyrics found for this song.<br>Press <b>Search</b> below to look for them yourself.</div>'; return; }
   if (j.instrumental) { box.innerHTML = '<div class="lyr-msg">♪ Instrumental ♪</div>'; return; }
@@ -4679,7 +4680,7 @@ async function visLyricsLoad(t) {
   let j = LYR.cache.get(key);
   if (j === undefined) {
     const info = { name: t.name, artist: t.artists?.[0]?.name || '', album: t.album?.name || '', dur: S.dur || t.duration_ms || 0 };
-    try { j = lyrSmartOn() ? await smartLyrics(t, info) : YT.on ? await ytLyrics(t, info) : await fetchLyrics(info); LYR.cache.set(key, j); } catch { j = null; }
+    try { j = await withNdLyrics(t, () => (lyrSmartOn() ? smartLyrics(t, info) : YT.on ? ytLyrics(t, info) : fetchLyrics(info))); LYR.cache.set(key, j); } catch { j = null; }
   }
   if (VL.key === key) {
     const mine = lyrSmartOn() ? lyrSongOffsets()[key] : null;

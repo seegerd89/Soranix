@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const { safeStorage } = require('electron');
 
 const API_VERSION = '1.16.1', CLIENT = 'Soranix';
+let fileFor = async () => { throw new Error('Navidrome is not connected'); };   // (set by register)
 
 function register(ipcMain, app) {
   const FILE = path.join(app.getPath('userData'), 'navidrome.json');
@@ -100,7 +101,7 @@ function register(ipcMain, app) {
     return { id: String(p.id), name: p.name || '', sub: ['Playlist', p.owner && p.owner !== l.user ? p.owner : '', songCount(p.songCount)].filter(Boolean).join(' • '),
       img: cover(l, p.coverArt, 200), own: !p.owner || p.owner === l.user, sharing: p.public ? 'public' : 'private', description: p.comment || '' };
   }
-  const PAGE = 40;
+  const PAGE = 40, HOME_PAGE = 60;
   const ownPlaylist = async id => {
     const p = (await call('getPlaylist', { id })).playlist;
     if (p.owner && p.owner !== load().user) throw new Error('this isn\'t your playlist');
@@ -139,11 +140,21 @@ function register(ipcMain, app) {
       const l = load();
       const lists = [['newest', 'Recently added'], ['recent', 'Recently played'], ['frequent', 'Most played'], ['starred', 'Starred albums'], ['random', 'Random albums']];
       const shelves = await Promise.all(lists.map(async ([type, title]) => {
-        try { return { title, items: ((await call('getAlbumList2', { type, size: 60 })).albumList2?.album || []).map(a => album(a, l)).filter(Boolean), more: null }; }
+        try { return { title, items: ((await call('getAlbumList2', { type, size: HOME_PAGE })).albumList2?.album || []).map(a => album(a, l)).filter(Boolean), more: { id: type, params: null } }; }
         catch { return { title, items: [], more: null }; }
       }));
-      try { shelves.splice(1, 0, { title: 'Random songs', items: songs((await call('getRandomSongs', { size: 60 })).randomSongs?.song, l), more: null }); } catch {}
+      try { shelves.splice(1, 0, { title: 'Random songs', items: songs((await call('getRandomSongs', { size: HOME_PAGE })).randomSongs?.song, l), more: { id: 'randomSongs', params: null } }); } catch {}
       return shelves.filter(s => s.items.length);
+    },
+    // Discover's More: the next part of a section (id: the list's kind the first time, then next
+    // says where it goes on). Random lists just give new picks.
+    async shelfMore(id, _params, next) {
+      const [type, at] = next ? String(next).split(':') : [String(id), String(HOME_PAGE)];
+      const off = Number(at) || 0, l = load();
+      if (type === 'randomSongs') return { items: songs((await call('getRandomSongs', { size: HOME_PAGE })).randomSongs?.song, l), next: 'randomSongs:0' };
+      if (!['newest', 'recent', 'frequent', 'starred', 'random'].includes(type)) throw new Error('unknown section');
+      const items = ((await call('getAlbumList2', { type, size: HOME_PAGE, offset: type === 'random' ? 0 : off })).albumList2?.album || []).map(a => album(a, l)).filter(Boolean);
+      return { items, next: items.length >= HOME_PAGE ? `${type}:${off + HOME_PAGE}` : null };
     },
     async album(id) {
       const a = (await call('getAlbum', { id })).album || {};
@@ -235,9 +246,29 @@ function register(ipcMain, app) {
       if (!s) throw new Error('the server could not find this song');
       return { url: link(l, 'stream', { id }), hls: false, track: s };
     },
+    // a song's lyrics from the server (embedded in the file, or an .lrc next to it): timed ones
+    // first, in the shape LRCLIB answers in (OpenSubsonic songLyrics; older servers: none)
+    async lyrics(id) {
+      let list;
+      try { list = (await call('getLyricsBySongId', { id: String(id) })).lyricsList?.structuredLyrics || []; } catch { return null; }
+      const pick = list.find(x => x.synced && x.line?.length) || list.find(x => x.line?.length);
+      if (!pick) return null;
+      const off = Number(pick.offset) || 0;
+      const stamp = ms => { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000; return `[${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}]`; };
+      const plain = pick.line.map(l => l.value || '').join('\n');
+      return { source: 'navidrome', trackName: pick.displayTitle || '', artistName: pick.displayArtist || '', instrumental: false, plainLyrics: plain,
+        syncedLyrics: pick.synced ? pick.line.map(l => stamp((Number(l.start) || 0) - off) + (l.value || '')).join('\n') : '' };
+    },
     // "now playing" (submission false) and a finished play (true): the server's play counts,
     // Recently played, and its own Last.fm / ListenBrainz forwarding if you set that up there
     async scrobble(id, submission) { await call('scrobble', { id: String(id), submission: !!submission, time: submission ? Date.now() : undefined }); return true; },
+  };
+
+  // a song's original file on the server, for Download: its link and file type (flac, mp3...)
+  fileFor = async id => {
+    const l = load(); if (!l) throw new Error('Connect to your Navidrome server first (library).');
+    const s = (await call('getSong', { id: String(id) })).song || {};
+    return { url: link(l, 'download', { id: String(id) }), suffix: String(s.suffix || '').toLowerCase(), size: Number(s.size) || 0 };
   };
 
   ipcMain.handle('ndapi', async (_e, fn, args) => {
@@ -246,4 +277,4 @@ function register(ipcMain, app) {
   });
 }
 
-module.exports = { register };
+module.exports = { register, fileFor: id => fileFor(id) };

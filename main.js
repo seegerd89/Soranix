@@ -29,7 +29,9 @@ const TYPES = {
 const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
 const isPublic = rel => PUBLIC.has(rel) || /^icons\/[\w.-]+\.(png|ico|webp)$/.test(rel) || /^vendor\/[\w.-]+\.js$/.test(rel);
 // where updates come from (GitHub releases of this repository, nothing else)
-const REPO = 'mixooo/Soranix';
+// (fork with the Navidrome mode: updates come from the fork's own releases, so an upstream
+// release can't replace it; set back to mixooo/Soranix for the upstream pull request)
+const REPO = 'seegerd89/Soranix';
 const fromRepo = u => typeof u === 'string' && u.startsWith(`https://github.com/${REPO}/releases/download/`);
 const isNewer = (a, b) => {
   const p = v => String(v).split('.').map(n => parseInt(n, 10) || 0);

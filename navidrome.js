@@ -1,0 +1,76 @@
+/* Soranix: Navidrome (and other Subsonic servers): your own music server as a fourth service,
+   in blue. It works like SoundCloud mode (ytm.js): Soranix plays the server's stream itself in an
+   audio element (the same one SoundCloud uses), so the equalizer, visualizer and MilkDrop hear it;
+   navidrome-main.js asks the server for everything else. Loaded after ytm.js. */
+const ndApi = (fn, ...args) => window.desktop.ndapi(fn, args);
+const ND = { base: '', scrobbled: '', hooked: false };
+const ND_TABS = [['all', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists']];
+
+// the player: SoundCloud's audio element and controls, with the server's own stream links
+const ND_LOCAL = {
+  ...SC_LOCAL,
+  async hello() {
+    const [signedIn, base] = await Promise.all([ndApi('signedIn').catch(() => false), ndApi('base').catch(() => '')]);
+    ND.base = base;
+    return { signedIn, hasPlayer: true };
+  },
+  async load(id, startMs) {
+    const a = scAudio();
+    if (!ND.hooked) { ND.hooked = true; a.addEventListener('timeupdate', ndPlayedEnough); }
+    const s = await ndApi('stream', String(id));
+    SCP.hls?.destroy(); SCP.hls = null; SCP.cued = null;
+    SCP.id = String(id); SCP.meta = s.track; SCP.ended = false; SCP.err = ''; ND.scrobbled = '';
+    a.crossOrigin = 'anonymous';   // (Navidrome allows the cross-site read: the equalizer works)
+    a.src = s.url;
+    if (Number(startMs) > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = Number(startMs) / 1000; }, { once: true });
+    await a.play().catch(e => { if (!/interrupted|aborted/i.test(e.message)) throw e; });
+    ndApi('scrobble', String(id), false).catch(() => {});   // the server's "now playing"
+    return true;
+  },
+  async cue() { return true; },   // (the server's links don't run out: nothing to get ready)
+};
+const ndRoute = (fn, args) => (fn in ND_LOCAL ? Promise.resolve().then(() => ND_LOCAL[fn](...args)) : ndApi(fn, args));
+
+// a song counts as played (the server's play count, Recently played) after half of it or 4 minutes,
+// as Last.fm counts it
+function ndPlayedEnough() {
+  const a = SCP.a;
+  if (!YT.on || YT.svc !== 'nd' || !a || !SCP.id || ND.scrobbled === SCP.id || !(a.duration > 30)) return;
+  if (a.currentTime < Math.min(240, a.duration / 2)) return;
+  ND.scrobbled = SCP.id;
+  ndApi('scrobble', SCP.id, true).catch(() => {});
+}
+
+// the server's own web page for an album, artist or playlist (Copy link, Open in browser)
+function ndLink(r) {
+  if (!ND.base || !r?.id) return '';
+  const kind = { album: 'album', artist: 'artist', playlist: 'playlist' }[r.type];
+  return kind ? `${ND.base}/app/#/${kind}/${encodeURIComponent(r.id)}/show` : '';
+}
+
+// connect: the server's address, your user name and password (the password only makes the login
+// token and isn't kept)
+async function ndConnect() {
+  const r = await winDialog({ title: 'CONNECT TO NAVIDROME', wide: true, ok: 'Connect',
+    message: 'Your Navidrome server (any Subsonic server works too).\n\nThe address is the one you open Navidrome with in your browser, for example http://192.168.1.10:4533 or https://music.example.com.\n\nYour password makes a login token and is not saved.',
+    fields: [
+      { label: 'Server address', value: LS.get('ndLastUrl', ''), placeholder: 'http://...:4533', required: true },
+      { label: 'User name', value: LS.get('ndLastUser', ''), required: true },
+      { label: 'Password', type: 'password', required: true }] });
+  if (!r) return;
+  const [url, user, pass] = r;
+  LS.set('ndLastUrl', url.trim()); LS.set('ndLastUser', user.trim());
+  libStatus('Connecting to ' + url.trim() + '...');
+  try {
+    const a = await ndApi('setLogin', url, user, pass);
+    ND.base = a.base || '';
+    YT.signedIn = true; YT.account = a.handle || a.name;
+    for (const k of await DB.keys()) if (k.startsWith('nd:')) await DB.del(k);   // (another server or user: nothing old shows)
+    libStatus('Connected to Navidrome as ' + YT.account + '.');
+    showMsg('NAVIDROME CONNECTED AS ' + YT.account.toUpperCase(), 3000);
+    ytAccount(); ytLoadPlaylists(); ytRenderTree(); ytOpenNode('ythome');
+  } catch (e) {
+    libStatus('Could not connect: ' + e.message);
+    showMsg('NAVIDROME: ' + e.message.toUpperCase(), 5000);
+  }
+}

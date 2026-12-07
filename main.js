@@ -26,7 +26,7 @@ const TYPES = {
   '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp',
 };
 // only the app's own files are served (never node_modules or anything else in the folder)
-const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
+const PUBLIC = new Set(['index.html', 'app.js', 'ytm.js', 'navidrome.js', 'import-dl.js', 'skin.js', 'versions.js', 'style.css', 'manifest.json']);
 const isPublic = rel => PUBLIC.has(rel) || /^icons\/[\w.-]+\.(png|ico|webp)$/.test(rel) || /^vendor\/[\w.-]+\.js$/.test(rel);
 // where updates come from (GitHub releases of this repository, nothing else)
 // (fork with the Navidrome mode: updates come from the fork's own releases, so an upstream
@@ -1550,6 +1550,8 @@ app.whenReady().then(async () => {
     return { on: false };
   });
 
+  // Navidrome / Subsonic server: its own file
+  require('./navidrome-main').register(ipcMain, app);
   ipcMain.handle('scapi', async (_e, fn, args) => {
     if (!Object.hasOwn(SC_FN, fn)) throw new Error('unknown SoundCloud call');
     return SC_FN[fn](...(Array.isArray(args) ? args : []));

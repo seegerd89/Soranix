@@ -11,7 +11,9 @@ const WEB = {
   // hue: the service's colour; lf: lightness factor (SoundCloud: the text green #3f3 becomes exactly #FF5500)
   ytm: { name: 'YouTube Music', up: 'YOUTUBE MUSIC', pre: 'ytm:', row: 'yt', cls: 'svc-ytm', hue: 0, lf: 1, logo: 'redLogo3', logoColor: '#FF0033', queue: 'myQueueYT', liked: 'Liked music' },
   // (snap: every ordinary text green, whatever its exact shade, becomes exactly #FF5500)
-  sc: { name: 'SoundCloud', up: 'SOUNDCLOUD', pre: 'sc:', row: 'sc', cls: 'svc-sc', color: '#FF9F27', snap: true, logo: 'scLogo5', logoColor: '#FF9F27', queue: 'myQueueSC', liked: 'Likes' },
+  sc: { name: 'SoundCloud', up: 'SOUNDCLOUD', pre: 'sc:', row: 'sc', cls: 'svc-sc', color: '#FF9F27', snap: true, logo: 'scLogo5', logoColor: '#FF9F27', queue: 'myQueueSC', liked: 'Likes', edit: true, likeOn: 'Like on SoundCloud', likeOff: 'Remove from Likes' },
+  // Navidrome (your own music server, Subsonic API: navidrome.js), blue
+  nd: { name: 'Navidrome', up: 'NAVIDROME', pre: 'nd:', row: 'nd', cls: 'svc-nd', color: '#4FA8FF', snap: true, logo: 'ndLogo1', logoColor: '#4FA8FF', queue: 'myQueueND', liked: 'Starred songs', edit: true, likeOn: 'Star on Navidrome', likeOff: 'Unstar' },
 };
 // a service with an exact text colour: its hue, and how light / strong it is (the text green #3f3 becomes exactly it)
 const hexHsl = hex => {
@@ -24,6 +26,7 @@ for (const w of Object.values(WEB)) if (w.color) { const [h, s, l] = hexHsl(w.co
 // to pink at max, SoundCloud orange to yellow at max
 WEB.ytm.volFrom = 360; WEB.ytm.volTo = 320;
 WEB.sc.volFrom = WEB.sc.hue; WEB.sc.volTo = 55;
+WEB.nd.volFrom = WEB.nd.hue; WEB.nd.volTo = 185;   // (Navidrome: blue to cyan)
 const W = () => WEB[YT.svc];
 function ytVolHue(v) {
   if (!YT.on || !W()) return null;
@@ -103,7 +106,7 @@ const SC_LOCAL = {
 const SC_WINDOW = new Set(['signin', 'verify', 'logout', 'show', 'hide', 'stop', 'warm']);
 const scRoute = (fn, args) => (fn in SC_LOCAL ? Promise.resolve().then(() => SC_LOCAL[fn](...args))
   : SC_WINDOW.has(fn) ? window.desktop.sc(fn, args) : window.desktop.scapi(fn, args));
-const webCall = (svc, fn, ...args) => (svc === 'sc' ? scRoute(fn, args) : window.desktop.ytm(fn, args))
+const webCall = (svc, fn, ...args) => (svc === 'sc' ? scRoute(fn, args) : svc === 'nd' ? ndRoute(fn, args) : window.desktop.ytm(fn, args))
   .catch(e => {
     const msg = String(e?.message || e).replace(/^Error invoking remote method '\w+': (Error: )?/, '');
     // SoundCloud wants its human check (or is blocking): Verify SoundCloud shows up in the library
@@ -111,10 +114,10 @@ const webCall = (svc, fn, ...args) => (svc === 'sc' ? scRoute(fn, args) : window
     throw new Error(msg);
   });
 const ytCall = (fn, ...args) => webCall(YT.svc, fn, ...args);
-// the service a row belongs to ('sp' Spotify, 'yt' YouTube Music, 'sc' SoundCloud), and the one playing
-const svcOfRow = t => { const u = t?.uri || ''; return /^ytm:/.test(u) ? 'yt' : /^sc:/.test(u) ? 'sc' : 'sp'; };
+// the service a row belongs to ('sp' Spotify, 'yt' YouTube Music, 'sc' SoundCloud, 'nd' Navidrome), and the one playing
+const svcOfRow = t => { const u = t?.uri || ''; return /^ytm:/.test(u) ? 'yt' : /^sc:/.test(u) ? 'sc' : /^nd:/.test(u) ? 'nd' : 'sp'; };
 const curRow = () => (YT.on ? W().row : 'sp');
-const ROW_SVC = { sp: 'spotify', yt: 'ytm', sc: 'sc' }, SVC_NAME = { spotify: 'Spotify', ytm: 'YouTube Music', sc: 'SoundCloud' };
+const ROW_SVC = { sp: 'spotify', yt: 'ytm', sc: 'sc', nd: 'nd' }, SVC_NAME = { spotify: 'Spotify', ytm: 'YouTube Music', sc: 'SoundCloud', nd: 'Navidrome' };
 
 /* ---------- choosing the service ---------- */
 // how long a switch took, from the click until the new service can play (in the log)
@@ -145,13 +148,15 @@ function chooseService() {
       `<div class="dlg-body"><div class="dlg-msg">What should Soranix play?</div>` +
       `<div class="svc-pick"><button class="btn svc-btn svc-sp" data-s="spotify"><i class="svc-logo"></i>Spotify</button>` +
       `<button class="btn svc-btn svc-yt" data-s="ytm"><i class="svc-logo"></i>YouTube Music</button>` +
-      `<button class="btn svc-btn svc-sc" data-s="sc"><i class="svc-logo"></i>SoundCloud</button></div>` +
+      `<button class="btn svc-btn svc-sc" data-s="sc"><i class="svc-logo"></i>SoundCloud</button>` +
+      `<button class="btn svc-btn svc-nd" data-s="nd"><i class="svc-logo"></i>Navidrome</button></div>` +
       `<label class="svc-remember"><input type="checkbox" data-r${saved && !LS.get('serviceAsk', true) ? ' checked' : ''}> Remember my choice (change it later in Settings)</label>` +
       `<div class="dlg-note">YouTube Music and SoundCloud are tests: they may have rough edges.</div></div></div>`;
     $('#desktop').appendChild(back);
     // the player's logo on each button: green for Spotify, red for YouTube Music
     redLogoUrl(url => { const i = back.querySelector('.svc-yt .svc-logo'); if (i) i.style.backgroundImage = `url(${url})`; }, 'ytm');
     redLogoUrl(url => { const i = back.querySelector('.svc-sc .svc-logo'); if (i) i.style.backgroundImage = `url(${url})`; }, 'sc');
+    redLogoUrl(url => { const i = back.querySelector('.svc-nd .svc-logo'); if (i) i.style.backgroundImage = `url(${url})`; }, 'nd');
     // the last choice gets the keyboard, so Enter repeats it
     (back.querySelector(`[data-s="${saved || 'spotify'}"]`) || back.querySelector('[data-s]')).focus();
     back.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
@@ -178,6 +183,7 @@ function serviceMenu() {
     { label: 'Spotify', check: cur === 'spotify', fn: () => cur !== 'spotify' && switchService('spotify') },
     { label: 'YouTube Music (test)', check: cur === 'ytm', disabled: !window.desktop?.ytm, fn: () => cur !== 'ytm' && switchService('ytm') },
     { label: 'SoundCloud (test)', check: cur === 'sc', disabled: !window.desktop?.sc, fn: () => cur !== 'sc' && switchService('sc') },
+    { label: 'Navidrome (your server)', check: cur === 'nd', disabled: !window.desktop?.ndapi, fn: () => cur !== 'nd' && switchService('nd') },
     '-',
     { label: 'Ask every time Soranix starts', check: LS.get('serviceAsk', true), fn: () => LS.set('serviceAsk', !LS.get('serviceAsk', true)) },
   ];
@@ -194,7 +200,7 @@ function serviceSwitch() {
   // (the outer box is placed in screen pixels; the inner one is zoomed like the player)
   el.innerHTML = `<div class="svcfly-in"><div class="svcfly-title">MUSIC SERVICE</div>` +
     `<div class="svc-toggle on-${cur}"><i class="knob"></i>` +
-    `<span data-s="spotify" title="Play Spotify">SPOTIFY</span><span data-s="ytm" title="Play YouTube Music (test)">YT MUSIC</span><span data-s="sc" title="Play SoundCloud (test)">SOUNDCLOUD</span></div></div>`;
+    `<span data-s="spotify" title="Play Spotify">SPOTIFY</span><span data-s="ytm" title="Play YouTube Music (test)">YT MUSIC</span><span data-s="sc" title="Play SoundCloud (test)">SOUNDCLOUD</span><span data-s="nd" title="Play your Navidrome server">NAVIDROME</span></div></div>`;
   $('#desktop').appendChild(el);
   // under the logo, right edges lined up, kept on the player's screen
   const r = $('#acct').getBoundingClientRect(), d = displayOf(winEl('main')) || primaryDisplay();
@@ -268,7 +274,7 @@ function redTheme() {
     for (const r of rules) {
       if (r.cssRules && !r.selectorText) { scan(r.cssRules); continue; }   // @media and the like
       // the logo is tinted as a whole below (recolouring its rules too would hide the picture)
-      if (!r.selectorText || !r.style || /\.badge|#acct|svc-sp|svc-yt|svc-sc/.test(r.selectorText)) continue;   // (mixed playlists keep each service's colour)
+      if (!r.selectorText || !r.style || /\.badge|#acct|svc-sp|svc-yt|svc-sc|svc-nd/.test(r.selectorText)) continue;   // (mixed playlists keep each service's colour)
       const decl = [];
       // a rule with green in it is copied whole (its other parts too), so the red copies
       // override each other in the same order as the originals do
@@ -621,7 +627,7 @@ function ytTreeHead() {
   $('#treehead').innerHTML =
     `<div class="th-top"><span class="th-title">${W().name}</span>${thToggles()}` +
     `<button class="btn sm th-plus" id="th-refresh" title="Load your playlists again">⟳</button>` +
-    (YT.svc === 'sc' ? `<button class="btn sm th-plus" id="th-new" title="New SoundCloud playlist">+</button>` : '') + `</div>`;
+    (W().edit && (YT.svc !== 'nd' || YT.signedIn) ? `<button class="btn sm th-plus" id="th-new" title="New ${W().name} playlist">+</button>` : '') + `</div>`;
   $('#th-refresh').onclick = () => ytLoadPlaylists(true);
   thTogglesWire();
   if ($('#th-new')) $('#th-new').onclick = () => scNewPlaylist([]);
@@ -635,7 +641,8 @@ function ytRenderTree() {
     ...(YT.signedIn ? [['ytliked', W().liked], ['grp', 'Playlists' + (YT.playlists.length ? ` (${YT.playlists.length})` : '')],
       ...YT.playlists.map(p => ['ytpl:' + p.id, p.name, 1])]
       // (SoundCloud: its own sign-in refuses Soranix's built-in browser, so a token from your browser)
-      : YT.svc === 'sc' ? [['scsignin', 'Sign in to SoundCloud'], ['scpaste', 'Sign in with authorized token']] : [['ytlogin', 'Sign in to ' + W().name]]),
+      : YT.svc === 'sc' ? [['scsignin', 'Sign in to SoundCloud'], ['scpaste', 'Sign in with authorized token']]
+        : YT.svc === 'nd' ? [['ndlogin', 'Connect to your server']] : [['ytlogin', 'Sign in to ' + W().name]]),
     // (the YouTube Music window itself stays hidden; it only shows for signing in, when you're signed out)
     ...(YT.signedIn ? [['grp', 'Account'], ['ytlogout', 'Log out' + (YT.account ? ' ' + YT.account : '')]] : []),
   ];
@@ -682,6 +689,7 @@ async function ytOpenNode(id) {
     const p = YT.playlists.find(x => 'ytpl:' + x.id === id);
     return ytList({ node: id, title: p?.name || 'Playlist', sub: p?.sub || W().name, img: p?.img }, () => ytCached('pl:' + id.slice(5), YT_KEEP.list, () => ytCall('playlist', id.slice(5))), { localTabs: true });
   }
+  if (id === 'ndlogin') return ndConnect();
   if (id === 'scsignin') {
     libStatus('Sign in on SoundCloud\'s page in the window that opened. It closes by itself once you\'re in.');
     ytCall('signin').catch(e => libStatus(e.message));
@@ -717,7 +725,7 @@ async function ytOpenNode(id) {
   }
   if (id === 'ytshow') return ytCall('show');
   if (id === 'ytlogout') {
-    if (!(await winConfirm(`Log out of ${W().name}${YT.account ? ' (' + YT.account + ')' : ''}?\n\nYour ${YT.svc === 'sc' ? 'SoundCloud' : 'Google'} sign-in in Soranix is removed; you can sign in again from the library.`, { title: 'LOG OUT', ok: 'Log out' }))) return;
+    if (!(await winConfirm(`Log out of ${W().name}${YT.account ? ' (' + YT.account + ')' : ''}?\n\nYour ${{ sc: 'SoundCloud sign-in', nd: 'Navidrome login' }[YT.svc] || 'Google sign-in'} in Soranix is removed; you can sign in again from the library.`, { title: 'LOG OUT', ok: 'Log out' }))) return;
     await ytCall('logout').catch(() => {});
     for (const k of await DB.keys()) if (k.startsWith(YT.svc + ':') && /^\w+:(liked|playlists|pl:|account)/.test(k)) await DB.del(k);   // your lists go with the account
     Object.assign(YT, { signedIn: false, account: '', playlists: [] });
@@ -742,7 +750,7 @@ async function ytSearch(q, filter = YT.searchTab || 'all', push = true) {
   q = String(q || '').trim(); if (!q) return;
   L.q = q; YT.searchTab = filter;
   const kind = { albums: 'album', artists: 'artist', playlists: 'playlist' }[filter] || 'track';
-  const view = { node: 'ytsearch', title: 'Search: ' + q, sub: W().name, kind, rows: [], loading: true, tabs: YT.svc === 'sc' ? SC_TABS : YT_TABS, tabKey: filter, onTab: k => ytSearch(q, k, false) };
+  const view = { node: 'ytsearch', title: 'Search: ' + q, sub: W().name, kind, rows: [], loading: true, tabs: YT.svc === 'sc' ? SC_TABS : YT.svc === 'nd' ? ND_TABS : YT_TABS, tabKey: filter, onTab: k => ytSearch(q, k, false) };
   setView(view, push);
   try {
     const f = filter === 'all' ? '' : filter;
@@ -843,11 +851,11 @@ async function ytLoadPlaylists(fresh) {
     if (fresh) await ytForgetLists();
     // (SoundCloud: kept 2 minutes, so playlists you make or like on SoundCloud's site or app show
     // up soon; one small request)
-    YT.playlists = await ytCached('playlists', YT.svc === 'sc' ? 120000 : YT_KEEP.list, () => ytCall('playlists'), fresh);
+    YT.playlists = await ytCached('playlists', W().edit ? 120000 : YT_KEEP.list, () => ytCall('playlists'), fresh);
     YT.plAt = Date.now();
     if (fresh) showMsg('PLAYLISTS LOADED', 1500);
   }
-  catch (e) { libStatus('Could not load your YouTube Music playlists: ' + e.message); }
+  catch (e) { libStatus(`Could not load your ${W().name} playlists: ` + e.message); }
   ytRenderTree();
 }
 
@@ -968,7 +976,7 @@ async function openWebArtist(w) {
 function webSongMenuItems(tracks, src) {
   const mine = tracks.filter(t => svcOfRow(t) === W().row && t.id);
   if (!mine.length) return [];
-  const sc = YT.svc === 'sc', inLiked = src?.from === 'lib' && L.view?.node === 'ytliked';
+  const sc = !!W().edit, inLiked = src?.from === 'lib' && L.view?.node === 'ytliked';
   const own = sc && src?.from === 'lib' ? scOpenOwn() : null;
   return [
     ...(own ? [
@@ -978,8 +986,8 @@ function webSongMenuItems(tracks, src) {
         { label: 'To the top', fn: () => scMoveSongs(own, mine, 'top') }, { label: 'To the bottom', fn: () => scMoveSongs(own, mine, 'bottom') }] },
       '-'] : []),
     inLiked
-      ? { label: sc ? 'Remove from Likes' : 'Remove from Liked music', key: 'L', disabled: !YT.signedIn, fn: () => webLike(mine, false) }
-      : { label: sc ? 'Like on SoundCloud' : 'Save to Liked music', key: 'L', disabled: !YT.signedIn, fn: () => webLike(mine, true) },
+      ? { label: W().likeOff || 'Remove from Liked music', key: 'L', disabled: !YT.signedIn, fn: () => webLike(mine, false) }
+      : { label: W().likeOn || 'Save to Liked music', key: 'L', disabled: !YT.signedIn, fn: () => webLike(mine, true) },
     { label: `Add to ${W().name} playlist`, key: 'P', disabled: !YT.signedIn || (!YT.playlists.length && !sc),
       sub: () => [
         ...(sc ? [{ label: 'New playlist...', fn: () => scNewPlaylist(mine) }, ...(YT.playlists.some(p => p.own) ? ['-'] : [])] : []),
@@ -989,7 +997,7 @@ function webSongMenuItems(tracks, src) {
 }
 async function webLike(tracks, on) {
   if (!YT.signedIn) return showMsg(`SIGN IN TO ${W().up} FIRST (LIBRARY)`, 3000);
-  const n = tracks.length, what = YT.svc === 'sc' ? 'LIKES' : 'LIKED MUSIC';
+  const n = tracks.length, what = W().liked.toUpperCase();
   try {
     await ytCall(on ? 'like' : 'unlike', tracks.map(t => t.id));
     await DB.del(YT.svc + ':liked');
@@ -1018,6 +1026,7 @@ async function webItemSongs(r) {
 function webItemLink(r) {
   if (r.link) return r.link;   // (SoundCloud gives every item its page, its own mixes too)
   if (YT.svc === 'sc') return String(r.id).startsWith('urn:') ? '' : 'https://soundcloud.com' + r.id;
+  if (YT.svc === 'nd') return ndLink(r);
   return r.type === 'playlist' ? 'https://music.youtube.com/playlist?list=' + r.id : 'https://music.youtube.com/browse/' + r.id;
 }
 /* SoundCloud: make a playlist, and like / unlike someone's playlist or album; the library list is
@@ -1025,7 +1034,7 @@ function webItemLink(r) {
 /* ---------- your own SoundCloud playlists: full control ----------
    Rename and description, public / private, delete; in the playlist: remove songs and move them.
    Each change goes to SoundCloud (from its own page, like every change) and shows here at once. */
-const scKeepList = () => DB.set('sc:playlists', { at: Date.now(), v: YT.playlists });
+const scKeepList = () => DB.set(YT.svc + ':playlists', { at: Date.now(), v: YT.playlists });
 function scOwnItems(p) {
   const priv = p.sharing === 'private';
   return ['-',
@@ -1034,7 +1043,7 @@ function scOwnItems(p) {
     { label: 'Delete playlist...', web: true, fn: () => scDeletePlaylist(p) }];
 }
 async function scEditPlaylist(p) {
-  const r = await winDialog({ title: 'EDIT SOUNDCLOUD PLAYLIST', ok: 'Save', wide: true, fields: [
+  const r = await winDialog({ title: `EDIT ${W().up} PLAYLIST`, ok: 'Save', wide: true, fields: [
     { label: 'Name', value: p.name, required: true },
     { label: 'Description', value: p.description || '', placeholder: 'Add an optional description' }] });
   if (!r) return;
@@ -1046,34 +1055,34 @@ async function scEditPlaylist(p) {
     YT.playlists = YT.playlists.map(x => (x.id === p.id ? { ...x, name: title, description } : x)); scKeepList(); ytRenderTree();
     if (L.view?.node === 'ytpl:' + p.id) { L.view.title = title; renderView(); }
     showMsg('PLAYLIST UPDATED', 2000);
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 async function scSetSharing(p, sharing) {
   try {
     await ytCall('editPlaylist', p.id, { sharing });
     YT.playlists = YT.playlists.map(x => (x.id === p.id ? { ...x, sharing } : x)); scKeepList();
     showMsg(sharing === 'public' ? 'PLAYLIST IS NOW PUBLIC' : 'PLAYLIST IS NOW PRIVATE', 2000);
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 async function scDeletePlaylist(p) {
-  if (!await winConfirm(`Delete "${p.name}" from SoundCloud?\n\nThis can't be undone: SoundCloud has no way to bring a deleted playlist back.`, { title: 'DELETE PLAYLIST', ok: 'Delete', danger: true })) return;
+  if (!await winConfirm(`Delete "${p.name}" from ${W().name}?\n\nThis can't be undone: ${W().name} has no way to bring a deleted playlist back.`, { title: 'DELETE PLAYLIST', ok: 'Delete', danger: true })) return;
   try {
     await ytCall('deletePlaylist', p.id);
-    YT.playlists = YT.playlists.filter(x => x.id !== p.id); scKeepList(); DB.del('sc:pl:' + p.id); ytRenderTree();
+    YT.playlists = YT.playlists.filter(x => x.id !== p.id); scKeepList(); DB.del(YT.svc + ':pl:' + p.id); ytRenderTree();
     if (L.view?.node === 'ytpl:' + p.id) ytOpenNode('ytliked');
     showMsg('DELETED: ' + p.name.toUpperCase(), 2500);
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 // songs in the open playlist (if it's yours): remove, move
-const scOpenOwn = () => { const n = L.view?.node || ''; return YT.svc === 'sc' && n.startsWith('ytpl:') ? YT.playlists.find(p => 'ytpl:' + p.id === n && p.own) : null; };
+const scOpenOwn = () => { const n = L.view?.node || ''; return W()?.edit && n.startsWith('ytpl:') ? YT.playlists.find(p => 'ytpl:' + p.id === n && p.own) : null; };
 async function scRemoveSongs(p, tracks) {
   try {
     const ids = tracks.map(t => t.id), gone = new Set(ids);
     await ytCall('removeFromPlaylist', p.id, ids);
     L.view.rows = L.view.rows.filter(r => !gone.has(r.id)); if (L.view.all) L.view.all = L.view.all.filter(r => !gone.has(r.id));
-    L.sel.clear(); renderView(); DB.del('sc:pl:' + p.id);
+    L.sel.clear(); renderView(); DB.del(YT.svc + ':pl:' + p.id);
     showMsg(`REMOVED ${songs(ids.length).toUpperCase()} FROM ${p.name.toUpperCase()}`, 2500);
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 async function scMoveSongs(p, tracks, where) {
   try {
@@ -1082,8 +1091,8 @@ async function scMoveSongs(p, tracks, where) {
     L.view.rows = order.map(id => byId.get(id)).filter(Boolean); L.view.all = null;
     const pick = new Set(tracks.map(t => t.id));
     L.sel = new Set(L.view.rows.map((r, i) => (pick.has(r.id) ? i : -1)).filter(i => i >= 0));
-    renderView(); DB.del('sc:pl:' + p.id);
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+    renderView(); DB.del(YT.svc + ':pl:' + p.id);
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 /* dragged up or down in your open SoundCloud playlist: shown right away, then saved there
    (one change: the playlist's new order); put back as it was if SoundCloud refuses */
@@ -1094,11 +1103,11 @@ async function scDropSongs(idx, gap) {
   v.rows = list; L.sel = new Set(idx.map((_, k) => at + k)); renderView();
   try {
     await ytCall('moveInPlaylist', p.id, ids, { before });
-    v.all = null; DB.del('sc:pl:' + p.id);
+    v.all = null; DB.del(YT.svc + ':pl:' + p.id);
     showMsg(idx.length > 1 ? `MOVED ${idx.length} SONGS` : 'MOVED: ' + list[at].name.toUpperCase(), 1500);
   } catch (e) {
     if (L.view === v) { v.rows = old; L.sel.clear(); renderView(); }
-    showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500);
+    showMsg(W().up + ': ' + e.message.toUpperCase(), 4500);
   }
 }
 /* a song's own page, on whichever service it's from (for Copy link) */
@@ -1119,15 +1128,15 @@ async function copySongLinks(tracks) {
   } catch (e) { showMsg('COULD NOT GET THE LINK', 2500); }
 }
 async function scNewPlaylist(tracks) {
-  if (!YT.signedIn) return showMsg('SIGN IN TO SOUNDCLOUD FIRST (LIBRARY)', 3000);
-  const name = await winPrompt('Name for the new SoundCloud playlist:', 'My Soranix playlist', { title: 'NEW SOUNDCLOUD PLAYLIST', ok: 'Create' });
+  if (!YT.signedIn) return showMsg(`SIGN IN TO ${W().up} FIRST (LIBRARY)`, 3000);
+  const name = await winPrompt(`Name for the new ${W().name} playlist:`, 'My Soranix playlist', { title: `NEW ${W().up} PLAYLIST`, ok: 'Create' });
   if (!name) return;
   try {
     const p = await ytCall('newPlaylist', name, tracks.map(t => t.id));
     showMsg(`CREATED ${name.toUpperCase()}` + (tracks.length ? ` WITH ${songs(tracks.length).toUpperCase()}` : ''), 2500);
     await ytLoadPlaylists(true);
     const mine = YT.playlists.find(x => x.id === p.id); if (mine) ytOpenItem({ ...p, type: 'playlist' });
-  } catch (e) { showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  } catch (e) { showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 async function scLikePlaylist(r, on) {
   // shown in your library at once; SoundCloud is told in the background (undone if it refuses)
@@ -1138,12 +1147,13 @@ async function scLikePlaylist(r, on) {
   ytRenderTree(); keep();
   showMsg(on ? `LIKED ${r.name.toUpperCase()}` : `REMOVED ${r.name.toUpperCase()} FROM YOUR LIBRARY`, 2500);
   try { await ytCall('likePlaylist', r.id, on, r.num, r.ownerId); }
-  catch (e) { YT.playlists = before; ytRenderTree(); keep(); showMsg('SOUNDCLOUD: ' + e.message.toUpperCase(), 4500); }
+  catch (e) { YT.playlists = before; ytRenderTree(); keep(); showMsg(W().up + ': ' + e.message.toUpperCase(), 4500); }
 }
 function scLikeItems(r) {
-  if (YT.svc !== 'sc' || !YT.signedIn || !['playlist', 'album'].includes(r.type) || String(r.id).startsWith('urn:')) return [];
+  if (!W()?.edit || !YT.signedIn || !['playlist', 'album'].includes(r.type) || String(r.id).startsWith('urn:')) return [];
   const have = YT.playlists.find(p => p.id === r.id);
   if (have?.own) return scOwnItems(have);
+  if (YT.svc === 'nd') return [];   // (Navidrome: other people's playlists can't be liked)
   return ['-', have ? { label: 'Unlike on SoundCloud (remove from library)', fn: () => scLikePlaylist(r, false) }
     : { label: 'Like on SoundCloud (save to library)', key: 'L', fn: () => scLikePlaylist(r, true) }];
 }
@@ -1158,7 +1168,7 @@ addEventListener('contextmenu', e => {
 });
 // coming back to Soranix: your playlist list is asked again if it's older than 2 minutes
 addEventListener('focus', () => {
-  if (YT.on && YT.svc === 'sc' && YT.signedIn && Date.now() - (YT.plAt || 0) > 120000) ytLoadPlaylists();
+  if (YT.on && W().edit && YT.signedIn && Date.now() - (YT.plAt || 0) > 120000) ytLoadPlaylists();
 });
 function webContainerMenu(r) {
   const withSongs = fn => async () => {

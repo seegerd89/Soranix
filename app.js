@@ -6926,7 +6926,7 @@ window.desktop?.onUpdate?.(async m => {
   } else if (m.state === 'downloading') { UPDL.pct = m.pct; if (m.version) UPDL.version = m.version; if (!UPDL.on) Object.assign(UPDL, { on: true, t0: performance.now() }); }
   else if (m.state === 'installing') { UPDL.on = false; showMsg(`INSTALLING SORANIX ${m.version} - BACK IN A FEW SECONDS`, 8000); }
   else if (m.state === 'none') showMsg(`SORANIX ${m.version} IS THE LATEST VERSION`, 2500);
-  else if (m.state === 'error') (UPDL.on = false), winAlert('The update could not be installed:\n' + m.message + '\n\nYou can also download it from github.com/mixooo/Soranix/releases', { title: 'UPDATE' });
+  else if (m.state === 'error') (UPDL.on = false), winAlert('The update could not be installed:\n' + m.message + '\n\nYou can also download it from github.com/seegerd89/Soranix/releases', { title: 'UPDATE' });
 });
 
 /* buttons under the taskbar preview (point at Soranix on the taskbar) */

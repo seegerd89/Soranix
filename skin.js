@@ -474,6 +474,14 @@ body.skinned .lcdtag{background:var(--sk-c-plBg);color:var(--sk-c-plNormal);box-
 /* Up Next / Discord in the library header: the skin's button colours, its text colour for the light */
 body.skinned .th-tog i{background:var(--sk-c-itemBg);border-color:var(--sk-c-divider);box-shadow:none}
 body.skinned .th-tog.on i{background:var(--sk-c-itemFg);box-shadow:0 0 3px var(--sk-c-itemFg)}
+/* Now Playing's Cover art / Lyrics / Video / Comments switches and the download icon: the skin's buttons too */
+body.skinned .npbtn{background:var(--sk-c-headBg);color:var(--sk-c-btnText);border-color:var(--sk-c-divider);box-shadow:none}
+body.skinned .npbtn:active{background:var(--sk-c-selBg)}
+body.skinned .npbtn i{background:var(--sk-c-itemBg);border-color:var(--sk-c-divider);box-shadow:none}
+body.skinned .npbtn.on i{background:var(--sk-c-itemFg);box-shadow:0 0 3px var(--sk-c-itemFg)}
+body.skinned .np-dl{background:var(--sk-c-headBg);color:var(--sk-c-btnText);border-color:var(--sk-c-divider);box-shadow:none}
+body.skinned .np-dl:hover{color:var(--sk-c-itemFg)}
+body.skinned .np-dl:active{background:var(--sk-c-selBg)}
 /* MilkDrop fullscreen: no skin frame at the edges, just the picture */
 body.skinned .win.mdwin.md-full{background:#000!important;padding:0!important;box-shadow:none!important;border:none!important}
 /* the logo's service switch: the skin's window colours (each service keeps its own lit colour) */

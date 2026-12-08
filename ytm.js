@@ -13,8 +13,8 @@ const WEB = {
   // (snap: every ordinary text green, whatever its exact shade, becomes exactly #FF5500)
   sc: { name: 'SoundCloud', up: 'SOUNDCLOUD', pre: 'sc:', row: 'sc', cls: 'svc-sc', color: '#FF9F27', snap: true, logo: 'scLogo5', logoColor: '#FF9F27', queue: 'myQueueSC', liked: 'Likes', edit: true, likeOn: 'Like on SoundCloud', likeOff: 'Remove from Likes' },
   lf: { name: 'Local player', up: 'LOCAL PLAYER', pre: 'file:', row: 'lf', cls: 'svc-lf', color: '#4cc9f0', snap: true, logo: 'lfLogo1', logoColor: '#4cc9f0', queue: 'myQueueLF', liked: 'All songs' },
-  // Navidrome (your own music server, Subsonic API: navidrome.js), blue
-  nd: { name: 'Navidrome', up: 'NAVIDROME', pre: 'nd:', row: 'nd', cls: 'svc-nd', color: '#4FA8FF', snap: true, logo: 'ndLogo1', logoColor: '#4FA8FF', queue: 'myQueueND', liked: 'Starred songs', edit: true, likeOn: 'Star on Navidrome', likeOff: 'Unstar' },
+  // Navidrome (your own music server, Subsonic API: navidrome.js), violet
+  nd: { name: 'Navidrome', up: 'NAVIDROME', pre: 'nd:', row: 'nd', cls: 'svc-nd', color: '#B07CFF', snap: true, logo: 'ndLogo1', logoColor: '#B07CFF', queue: 'myQueueND', liked: 'Starred songs', edit: true, likeOn: 'Star on Navidrome', likeOff: 'Unstar' },
 };
 // a service with an exact text colour: its hue, and how light / strong it is (the text green #3f3 becomes exactly it)
 const hexHsl = hex => {
@@ -28,7 +28,7 @@ for (const w of Object.values(WEB)) if (w.color) { const [h, s, l] = hexHsl(w.co
 WEB.ytm.volFrom = 360; WEB.ytm.volTo = 320;
 WEB.sc.volFrom = WEB.sc.hue; WEB.sc.volTo = 55;
 WEB.lf.volFrom = 195; WEB.lf.volTo = 165;
-WEB.nd.volFrom = WEB.nd.hue; WEB.nd.volTo = 185;   // (Navidrome: blue to cyan)
+WEB.nd.volFrom = WEB.nd.hue; WEB.nd.volTo = 300;   // (Navidrome: violet to magenta)
 const W = () => WEB[YT.svc];
 function ytVolHue(v) {
   if (!YT.on || !W()) return null;

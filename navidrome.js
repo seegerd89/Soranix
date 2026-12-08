@@ -1,5 +1,5 @@
-/* Soranix: Navidrome (and other Subsonic servers): your own music server as a fourth service,
-   in blue. It works like SoundCloud mode (ytm.js): Soranix plays the server's stream itself in an
+/* Soranix: Navidrome (and other Subsonic servers): your own music server as one more service,
+   in violet. It works like SoundCloud mode (ytm.js): Soranix plays the server's stream itself in an
    audio element (the same one SoundCloud uses), so the equalizer, visualizer and MilkDrop hear it;
    navidrome-main.js asks the server for everything else. Loaded after ytm.js. */
 const ndApi = (fn, ...args) => window.desktop.ndapi(fn, args);

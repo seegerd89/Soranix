@@ -728,7 +728,7 @@ body.mini-mode .maingrip{display:none}
 .svc-btn.svc-yt i{background:#f33;box-shadow:0 0 4px #f33}
 /* (only the Choose your music buttons: in SoundCloud mode the whole page is .svc-sc) */
 .svc-btn.svc-sc i{background:#ff9f27;box-shadow:0 0 4px #ff9f27}
-.svc-btn.svc-nd i{background:#4fa8ff;box-shadow:0 0 4px #4fa8ff}
+.svc-btn.svc-nd i{background:#b07cff;box-shadow:0 0 4px #b07cff}
 .dlg.svc-dlg{width:480px}   /* Choose your music: room for three services */
 .svc-btn:focus{outline:1px dotted #fff;outline-offset:-4px}
 .svc-remember{display:flex;gap:6px;align-items:center;justify-content:center;color:#c8cad8;font-size:12px}
@@ -745,7 +745,7 @@ body.mini-mode .maingrip{display:none}
 .svc-toggle.on-sc .knob{left:calc(40% + 1px)}
 .svc-toggle.on-lf .knob{left:calc(60% + 1px)}
 .svc-toggle.on-nd .knob{left:calc(80% + 1px)}
-.svc-toggle.on-nd span[data-s=nd]{color:#4fa8ff;text-shadow:0 0 4px #4af8}
+.svc-toggle.on-nd span[data-s=nd]{color:#b07cff;text-shadow:0 0 4px #a7f8}
 .svc-toggle.on-sc span[data-s=sc]{color:#ff9f27;text-shadow:0 0 4px #f928}
 .svc-toggle.on-lf span[data-s=lf]{color:#4cc9f0;text-shadow:0 0 4px #4cf8}
 .svc-toggle.on-spotify span[data-s=spotify]{color:#3f3;text-shadow:0 0 4px #0f08}
@@ -792,8 +792,8 @@ html.no-rowart .grid th.num,html.no-rowart .grid td.num{width:36px}   /* Setting
 .grid tr.svc-lf td,.plrow.svc-lf .t,.plrow.svc-lf .d{color:#4cc9f0}
 .grid tr.cur.svc-lf td,.plrow.cur.svc-lf .t,.plrow.cur.svc-lf .d{color:#c4f1ff}
 .grid tr.sel.svc-sp td,.grid tr.sel.svc-yt td,.grid tr.sel.svc-sc td,.grid tr.sel.svc-lf td,.grid tr.sel.svc-nd td{color:#fff}
-.grid tr.svc-nd td,.plrow.svc-nd .t,.plrow.svc-nd .d{color:#4fa8ff}
-.grid tr.cur.svc-nd td,.plrow.cur.svc-nd .t,.plrow.cur.svc-nd .d{color:#cfe6ff}
+.grid tr.svc-nd td,.plrow.svc-nd .t,.plrow.svc-nd .d{color:#b07cff}
+.grid tr.cur.svc-nd td,.plrow.cur.svc-nd .t,.plrow.cur.svc-nd .d{color:#e8dcff}
 /* ---------------- My playlists window (your own lists, Spotify + YouTube Music) ---------------- */
 .mxwin{width:640px;height:400px}
 .mx-body{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0;padding:6px}
@@ -809,11 +809,11 @@ html.no-rowart .grid th.num,html.no-rowart .grid td.num{width:36px}   /* Setting
 .mx-list{display:flex;align-items:center;gap:6px;padding:3px 6px;cursor:default;color:#d6d8e6;font:12px/16px var(--font)}
 .mx-list .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mx-list .c b{font-weight:normal;font-size:10px}
-.mx-list .c .svc-sp{color:#2fd52f}.mx-list .c .svc-yt{color:#ff3b3b}.mx-list .c .svc-sc{color:#ff9f27}.mx-list .c .svc-lf{color:#4cc9f0}.mx-list .c .svc-nd{color:#4fa8ff}
+.mx-list .c .svc-sp{color:#2fd52f}.mx-list .c .svc-yt{color:#ff3b3b}.mx-list .c .svc-sc{color:#ff9f27}.mx-list .c .svc-lf{color:#4cc9f0}.mx-list .c .svc-nd{color:#b07cff}
 .mx-list.sel{background:#0000c6;color:#fff}
 .mx-song{display:flex;gap:8px;padding:1px 6px;font:12px/18px var(--font);cursor:default}
 .mx-song .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx-song.svc-sp{color:#2fd52f}.mx-song.svc-yt{color:#ff3b3b}.mx-song.svc-sc{color:#ff9f27}.mx-song.svc-lf{color:#4cc9f0}.mx-song.svc-nd{color:#4fa8ff}
+.mx-song.svc-sp{color:#2fd52f}.mx-song.svc-yt{color:#ff3b3b}.mx-song.svc-sc{color:#ff9f27}.mx-song.svc-lf{color:#4cc9f0}.mx-song.svc-nd{color:#b07cff}
 .mx-song.sel{background:#0000c6;color:#fff}
 .mx-empty{color:#8a8ea8;padding:10px;font:12px/1.5 var(--font)}
 .mx-foot{display:flex;align-items:center;gap:4px;flex-wrap:wrap}

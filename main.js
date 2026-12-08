@@ -218,6 +218,8 @@ try { const t = JSON.parse(fs.readFileSync(TRAY_FILE(), 'utf8')); TRAY = { tray:
 const traySave = () => { try { fs.writeFileSync(TRAY_FILE(), JSON.stringify({ closeTray: TRAY.tray, startup: TRAY.startup })); } catch {} };
 const FROM_LOGIN = process.argv.includes('--tray');   // started by Windows at sign-in
 let tray = null, shownAt = 0;
+// set by Soranix's own minimize until the player window has gone down (see minimizePlayer)
+let minimizing = false, minimizingTimer = 0;
 // The player layer comes and goes with the player window. Windows animates showing a window
 // (a fade and zoom), and on this see-through, screen-sized layer that showed as a half-faded,
 // shifted ghost of every Soranix window for a moment after a restore. So on Windows the layer
@@ -249,6 +251,13 @@ function showPlayer() {
 function minimizePlayer() {
   if (!host || host.isDestroyed()) return;
   shownAt = 0;
+  // Hiding the layer hands the focus to the player window before it has gone down, and its focus
+  // handler then showed the layer again. Under X11 that show / hide within a few milliseconds
+  // left the layer unmapped while Electron counted it as shown, so a taskbar click brought back
+  // only the player's picture, which can't be clicked. So nothing brings the layer back until
+  // the minimize is done (or didn't happen: a second at most).
+  minimizing = true; clearTimeout(minimizingTimer);
+  minimizingTimer = setTimeout(() => { minimizing = false; }, 1000);
   if (!IS_MAC) layerOn(false);   // (the picture underneath is what animates down)
   host.minimize();
 }
@@ -388,7 +397,7 @@ app.whenReady().then(async () => {
   host.on('focus', () => {
     // (Windows may focus the host while it minimizes: focusing the layer then would show it again
     //  and leave the player stuck on screen)
-    if (!win || win.isDestroyed() || host.isMinimized() || !host.isVisible()) return;
+    if (minimizing || !win || win.isDestroyed() || host.isMinimized() || !host.isVisible()) return;
     const b = playerBlur; playerBlur = null;
     if (IS_WIN && b && Date.now() - b.at < 3000 && Date.now() - shownAt > 600) {
       const p = screen.getCursorScreenPoint();
@@ -398,7 +407,7 @@ app.whenReady().then(async () => {
     win.moveTop(); win.focus();
   });
   // A blur caused by minimizing must not turn the next taskbar restore into another minimize.
-  host.on('minimize', () => { shownAt = Date.now(); playerBlur = null; });
+  host.on('minimize', () => { shownAt = Date.now(); playerBlur = null; minimizing = false; clearTimeout(minimizingTimer); });
   app.on('browser-window-blur', (_e, w) => { if (w === win) { const p = screen.getCursorScreenPoint(); playerBlur = { at: Date.now(), x: p.x, y: p.y }; } });
   host.on('closed', () => quitApp());
 
@@ -482,7 +491,7 @@ app.whenReady().then(async () => {
   // kept in step with the player window here: up when it's up, gone when it's minimized or in
   // the tray. (A cheap check; nothing changes while they already match.)
   const syncLayer = () => {
-    if (!win || win.isDestroyed() || !host || host.isDestroyed() || IS_MAC) return;
+    if (minimizing || !win || win.isDestroyed() || !host || host.isDestroyed() || IS_MAC) return;
     const want = host.isVisible() && !host.isMinimized();
     if (want === layerShown()) return;
     if (want) { layerOn(true); win.moveTop(); if (host.isFocused()) win.focus(); } else layerOn(false);

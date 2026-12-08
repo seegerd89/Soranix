@@ -12,6 +12,7 @@ const ND_LOCAL = {
   async hello() {
     const [signedIn, base] = await Promise.all([ndApi('signedIn').catch(() => false), ndApi('base').catch(() => '')]);
     ND.base = base;
+    if (signedIn) setTimeout(() => ndStarredRefresh().catch(() => {}), 3000);   // (for the Star / Unstar menus)
     return { signedIn, hasPlayer: true };
   },
   async load(id, startMs) {
@@ -87,4 +88,44 @@ async function ndConnect() {
     libStatus('Could not connect: ' + e.message);
     showMsg('NAVIDROME: ' + e.message.toUpperCase(), 5000);
   }
+}
+
+// Starred albums / Starred artists in the library (under Starred songs), and starring a whole
+// album or artist from its right-click menu. What's starred is kept for a few minutes.
+const ND_STAR_NODES = { ndstaral: ['album', 'Starred albums'], ndstarar: ['artist', 'Starred artists'] };
+const ndTreeNodes = () => Object.entries(ND_STAR_NODES).map(([id, [, label]]) => [id, label]);
+const ndStarred = (fresh = false) => ytCached('likedmore', 5 * 60000, () => ndApi('starredMore'), fresh);
+async function ndOpenStarred(id, push = true) {
+  const [kind, title] = ND_STAR_NODES[id];
+  const view = { node: id, kind, title, sub: 'Navidrome', rows: [], loading: true };
+  setView(view, push);
+  try {
+    const s = await ndStarred();
+    ND.starredNow = { albums: new Set(s.albums.map(a => a.id)), artists: new Set(s.artists.map(a => a.id)) };
+    view.rows = (kind === 'album' ? s.albums : s.artists).map(ytItem).filter(r => r && r.type === kind);
+    if (!view.rows.length) view.empty = `No starred ${kind}s yet. Right-click an ${kind} > Star on Navidrome.`;
+  } catch (e) { view.empty = 'Could not load: ' + e.message; }
+  view.loading = false;
+  if (L.view === view) renderView();
+}
+function ndStarItems(r) {
+  if (!YT.signedIn || !['album', 'artist'].includes(r.type) || !r.id) return [];
+  const item = on => ({ label: on ? 'Star on Navidrome' : 'Unstar', key: on ? 'L' : undefined, fn: () => ndStarItem(r, on) });
+  // (whether it's starred: from the kept list when there is one, otherwise both choices)
+  const list = ND.starredNow?.[r.type + 's'];
+  if (!list) return ['-', item(true), item(false)];
+  return ['-', item(!list.has(String(r.id)))];
+}
+async function ndStarItem(r, on) {
+  try {
+    await ndApi('starItem', r.type, r.id, on);
+    showMsg(`${on ? 'STARRED' : 'UNSTARRED'}: ${String(r.name || '').toUpperCase()}`, 2000);
+    await ndStarredRefresh();
+    const node = { album: 'ndstaral', artist: 'ndstarar' }[r.type];
+    if (L.view?.node === node) ndOpenStarred(node, false);
+  } catch (e) { showMsg('NAVIDROME: ' + e.message.toUpperCase(), 4500); }
+}
+async function ndStarredRefresh() {
+  const s = await ndStarred(true);
+  ND.starredNow = { albums: new Set(s.albums.map(a => a.id)), artists: new Set(s.artists.map(a => a.id)) };
 }

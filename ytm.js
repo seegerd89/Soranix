@@ -677,7 +677,7 @@ function ytRenderTree() {
     ...(YT.svc === 'sc' && YT.blocked ? [['scverify', 'Verify SoundCloud (bot check)']] : []),
     ['ytsearch', 'Search ' + W().name], ['ythome', 'Discover new music'],
     ['grp', 'Your library'],
-    ...(YT.signedIn ? [['ytliked', W().liked], ['grp', 'Playlists' + (YT.playlists.length ? ` (${YT.playlists.length})` : '')],
+    ...(YT.signedIn ? [['ytliked', W().liked], ...(YT.svc === 'nd' ? ndTreeNodes() : []), ['grp', 'Playlists' + (YT.playlists.length ? ` (${YT.playlists.length})` : '')],
       ...YT.playlists.map(p => ['ytpl:' + p.id, p.name, 1])]
       // (SoundCloud: its own sign-in refuses Soranix's built-in browser, so a token from your browser)
       : YT.svc === 'sc' ? [['scsignin', 'Sign in to SoundCloud'], ['scpaste', 'Sign in with authorized token']]
@@ -729,6 +729,7 @@ async function ytOpenNode(id) {
     return ytList({ node: id, title: p?.name || 'Playlist', sub: p?.sub || W().name, img: p?.img }, () => ytCached('pl:' + id.slice(5), YT_KEEP.list, () => ytCall('playlist', id.slice(5))), { localTabs: true });
   }
   if (id === 'ndlogin') return ndConnect();
+  if (id.startsWith('ndstar')) return ndOpenStarred(id);
   if (id === 'scsignin') {
     libStatus('Sign in on SoundCloud\'s page in the window that opened. It closes by itself once you\'re in.');
     ytCall('signin').catch(e => libStatus(e.message));
@@ -1222,7 +1223,7 @@ function webContainerMenu(r) {
     { label: 'Add to queue', key: 'Q', fn: withSongs(t => addToQueue(t)) },
     { label: 'Add to Soranix playlist', key: 'E', fn: withSongs(t => { const n = plAdd(t, false); showMsg(`ADDED ${songs(n).toUpperCase()} TO PLAYLIST`); }) },
     r.type === 'artist' && { label: 'Artist info (Wikipedia)', fn: () => openWebArtist({ name: r.name, img: r.imgLarge || r.img, id: r.id }) },
-    ...scLikeItems(r),
+    ...(YT.svc === 'nd' ? ndStarItems(r) : scLikeItems(r)),
     window.desktop?.dl && r.type !== 'artist' && { label: 'Download...', fn: withSongs(t => downloadSongs(t, r.name)) },
     link && '-',
     link && { label: `Copy ${W().name} link`, fn: () => copyText(link, 'LINK') },

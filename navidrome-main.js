@@ -184,6 +184,19 @@ function register(ipcMain, app) {
       const l = load();
       return ((await call('getPlaylists')).playlists?.playlist || []).map(p => playlist(p, l));
     },
+    // Starred albums and artists (the library's Starred albums / Starred artists), newest star first
+    async starredMore() {
+      const r = (await call('getStarred2')).starred2 || {}, l = load();
+      const byStar = list => (list || []).slice().sort((x, y) => String(y.starred || '').localeCompare(String(x.starred || '')));
+      return { albums: byStar(r.album).map(a => album(a, l)).filter(Boolean), artists: byStar(r.artist).map(a => artist(a, l)).filter(Boolean) };
+    },
+    // star or unstar a whole album or artist
+    async starItem(kind, id, on) {
+      const key = { album: 'albumId', artist: 'artistId' }[kind];
+      if (!key || !id) throw new Error('only albums and artists');
+      await call(on ? 'star' : 'unstar', { [key]: String(id) });
+      return true;
+    },
     async like(ids) { await call('star', { id: (ids || []).map(String) }); return true; },
     async unlike(ids) { await call('unstar', { id: (ids || []).map(String) }); return true; },
     async newPlaylist(title, ids) {

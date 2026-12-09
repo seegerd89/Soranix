@@ -497,7 +497,22 @@ app.whenReady().then(async () => {
     if (want) { layerOn(true); win.moveTop(); if (host.isFocused()) win.focus(); } else layerOn(false);
   };
   for (const ev of ['show', 'focus', 'restore', 'minimize', 'hide']) host.on(ev, () => setTimeout(syncLayer, 0));
-  const layerTimer = setInterval(syncLayer, 250);
+  // Linux (KWin): the window manager may place this screen-sized layer on one screen's corner
+  // instead of where it was asked to go (seen after a restart: at the second screen's top left).
+  // The page still draws as if the layer started at the desktop's corner, so every Soranix window
+  // landed off screen, leaving only the host's picture, which can't be clicked. Put it back.
+  let layerFixAt = 0;
+  const keepLayerPlace = () => {
+    if (!IS_LINUX || !win || win.isDestroyed() || !win.isVisible() || visualizerFullscreen) return;
+    const want = span().bounds, b = win.getBounds();
+    if (b.x === want.x && b.y === want.y && b.width === want.width && b.height === want.height) return;
+    if (Date.now() - layerFixAt < 1000) return;   // (never a tug of war with the window manager)
+    layerFixAt = Date.now();
+    win.setBounds(want);
+  };
+  win.on('move', () => setTimeout(keepLayerPlace, 50));
+  win.on('show', () => setTimeout(keepLayerPlace, 200));
+  const layerTimer = setInterval(() => { syncLayer(); keepLayerPlace(); }, 250);
   host.on('closed', () => clearInterval(layerTimer));
   win.once('ready-to-show', () => {
     if (FROM_LOGIN && TRAY.tray) { trayMake(); return; }   // (started with Windows: waits in the tray)
